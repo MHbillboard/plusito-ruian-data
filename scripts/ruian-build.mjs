@@ -7,8 +7,6 @@
 //                        odchylka nad 1 % = chyba, nová verze se nepoužije (verze.json se nepřepíše, kód 2)
 //   --verify             místo kontroly: vyrobená data musí mít přesně stejné otisky (sha256 rozbalených dat) jako app/ruian-manifest.json
 //                        (pro výrobu při nasazení ze stejného exportu ČÚZK; jinak kód 3)
-//   --deploy             pro nasazení: verze z app/ruian-manifest.json, stáhne jen z vdp.cuzk.gov.cz a ověří otisky (= --download --verify);
-//                        když už data jsou a sedí, nic nestahuje; při chybě skončí chybou (wrangler pak nenasadí)
 //   --save-manifest      po úspěšné kontrole zapíše nový manifest do app/ruian-manifest.json (měsíční PR)
 //   --max-kb 700         největší díl adres po zabalení (gzip); podle toho se určí počet dílů (telefon stáhne všechny, po jednom)
 //
