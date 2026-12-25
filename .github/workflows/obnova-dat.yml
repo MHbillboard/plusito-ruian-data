@@ -23,6 +23,7 @@ jobs:
   obnova:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    if: github.ref == 'refs/heads/main' # zapisuje jen z hlavní větve
     permissions:
       contents: write # jediné právo navíc: zapsat novou verzi a značku do tohoto repozitáře
     steps:
@@ -39,7 +40,11 @@ jobs:
           VSTUP: ${{ inputs.datum }}
         run: |
           D="$VSTUP"
-          if [ -z "$D" ]; then D=$(node -e "import('./scripts/ruian-build.mjs').then(m=>console.log(m.lastExportDate()))"); fi
+          if [ -z "$D" ]; then
+            # dokud pro verzi z ruian-manifest.json není značka, vyrobí se ta (první naplnění); jinak poslední den minulého měsíce
+            M=$(node -e "console.log(JSON.parse(require('fs').readFileSync('ruian-manifest.json','utf8')).verze)")
+            if git rev-parse -q --verify "refs/tags/v$M" >/dev/null; then D=$(node -e "import('./scripts/ruian-build.mjs').then(m=>console.log(m.lastExportDate()))"); else D="$M"; fi
+          fi
           case "$D" in [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;; *) echo "Datum musí být RRRRMMDD, je '$D'"; exit 1;; esac
           echo "datum=$D" >> "$GITHUB_OUTPUT"
           echo "Export k $D"

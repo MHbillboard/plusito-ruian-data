@@ -20,7 +20,6 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, statSy
 import { join, resolve } from 'node:path';
 import { gzipSync, gunzipSync, inflateRawSync, brotliCompressSync, constants as zc } from 'node:zlib';
 import { createHash } from 'node:crypto';
-import { zapisVerzi } from './verze-zapis.mjs';
 import { checkCounts, FORMAT } from '../shared/adresy.js';
 import { encodeCR } from '../shared/adresy-cr.js';
 
@@ -188,14 +187,6 @@ if (process.argv[1] && process.argv[1].endsWith('ruian-build.mjs')) {
   if (verze !== null && !/^\d{8}$/.test(verze)) { console.error('--date musí být YYYYMMDD.'); process.exit(1); } // jde do cesty a adresy ke stažení
   // nasazení (wrangler.toml [build]): verze z manifestu v gitu, hotová data se jen ověří; jinak stáhnout, vyrobit a ověřit.
   // Když cokoli selže, skript skončí chybou a wrangler nic nenasadí (žádné nasazení bez dat ani s jinými daty).
-  if (has('deploy')) {
-    console.log('verze nasazení: ' + zapisVerzi()); // zkrácený SHA commitu do src/lib/verze.js (bez proměnné „dev“)
-    const prevM = existsSync(prevPath) ? JSON.parse(readFileSync(prevPath, 'utf8')) : null;
-    if (!prevM || !/^\d{8}$/.test(prevM.verze || '')) { console.error('Chybí app/ruian-manifest.json s verzí.'); process.exit(3); }
-    verze = prevM.verze; args.push('--verify', '--download');
-    let ok = false; try { const v = JSON.parse(readFileSync(join(out, 'verze.json'), 'utf8')); ok = v.verze === verze && Object.entries(prevM.soubory).every(([p, f]) => { const fp = join(out, verze, p); return existsSync(fp) && sha(gunzipSync(readFileSync(fp))) === f.sha256; }); } catch { ok = false; }
-    if (ok) { console.log('registr adres ' + verze + ': data už jsou a sedí s manifestem'); process.exit(0); }
-  }
   if (has('download')) {
     verze = verze || lastExportDate(); const tmp = resolve(arg('tmp', join(app, '.ruian-tmp'))); mkdirSync(tmp, { recursive: true });
     const u = urls(verze); console.log('stahuji ' + u.adr + ' a ' + u.st);
