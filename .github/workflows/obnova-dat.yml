@@ -1,0 +1,78 @@
+# Obnova dat RÚIAN (ruční spuštění a jednou měsíčně). Stáhne export ČÚZK, vyrobí data skriptem scripts/ruian-build.mjs, ověří je
+# a uloží jako novou verzi se značkou v<RRRRMMDD>. Žádná tajná data: jen GITHUB_TOKEN s právem zápisu do obsahu tohoto repozitáře.
+name: Obnova dat RÚIAN
+
+on:
+  workflow_dispatch:
+    inputs:
+      datum:
+        description: 'Datum exportu RRRRMMDD (prázdné = poslední den předchozího měsíce)'
+        required: false
+        type: string
+  schedule:
+    - cron: '23 4 3 * *' # 3. dne v měsíci, ČÚZK má export k poslednímu dni minulého měsíce už vydaný
+
+permissions:
+  contents: read
+
+concurrency:
+  group: obnova-dat
+  cancel-in-progress: false
+
+jobs:
+  obnova:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    if: github.ref == 'refs/heads/main' # zapisuje jen z hlavní větve
+    permissions:
+      contents: write # jediné právo navíc: zapsat novou verzi a značku do tohoto repozitáře
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+      - name: Datum exportu
+        id: d
+        env:
+          VSTUP: ${{ inputs.datum }}
+        run: |
+          D="$VSTUP"
+          if [ -z "$D" ]; then
+            # dokud pro verzi z ruian-manifest.json není značka, vyrobí se ta (první naplnění); jinak poslední den minulého měsíce
+            M=$(node -e "console.log(JSON.parse(require('fs').readFileSync('ruian-manifest.json','utf8')).verze)")
+            if git rev-parse -q --verify "refs/tags/v$M" >/dev/null; then D=$(node -e "import('./scripts/ruian-build.mjs').then(m=>console.log(m.lastExportDate()))"); else D="$M"; fi
+          fi
+          case "$D" in [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;; *) echo "Datum musí být RRRRMMDD, je '$D'"; exit 1;; esac
+          echo "datum=$D" >> "$GITHUB_OUTPUT"
+          echo "Export k $D"
+      - name: Verze už existuje?
+        id: e
+        run: |
+          if git rev-parse -q --verify "refs/tags/v${{ steps.d.outputs.datum }}" >/dev/null; then echo "hotovo=1" >> "$GITHUB_OUTPUT"; echo "Verze ${{ steps.d.outputs.datum }} už je uložená, nic se nedělá."; else echo "hotovo=0" >> "$GITHUB_OUTPUT"; fi
+      - name: Stažení z ČÚZK a výroba dat
+        if: steps.e.outputs.hotovo == '0'
+        run: |
+          D='${{ steps.d.outputs.datum }}'
+          # Je-li verze už v ruian-manifest.json (první naplnění z manifestu Plusita), data se musí shodovat s ním do posledního otisku (--verify).
+          # Nová verze projde kontrolou počtů obcí a adres proti předchozí (±1 %, --check) a zapíše nový manifest.
+          if node -e "process.exit(JSON.parse(require('fs').readFileSync('ruian-manifest.json','utf8')).verze==='$D'?0:1)"; then
+            node scripts/ruian-build.mjs --download --date "$D" --out . --verify
+          else
+            node scripts/ruian-build.mjs --download --date "$D" --out . --check --save-manifest
+          fi
+      - name: Nezávislá kontrola výsledku
+        if: steps.e.outputs.hotovo == '0'
+        run: node scripts/over-verzi.mjs '${{ steps.d.outputs.datum }}'
+      - name: Uložení verze a značky
+        if: steps.e.outputs.hotovo == '0'
+        run: |
+          D='${{ steps.d.outputs.datum }}'
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "$D" verze.json ruian-manifest.json
+          git commit -m "Data RÚIAN k $D (ČÚZK, CC BY 4.0, upraveno)"
+          git tag "v$D"
+          git push origin HEAD:main "v$D"
