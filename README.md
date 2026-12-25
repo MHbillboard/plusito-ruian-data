@@ -34,7 +34,7 @@ Služba Plusito si při sestavení stáhne hotové soubory z této značky a ov�
 
 ## Skripty
 
-`scripts/` a `shared/` jsou kopie skriptů projektu Plusito (stav k 25. 12. 2026, bez části pro nasazení Plusita), aby data vznikala stejně a se stejnými otisky. Jsou zveřejněné pro ověření, jak data vznikají; samostatná licence kódu zatím není určena (licence CC BY 4.0 výše platí pro data). Formát souborů je popsán v `shared/adresy-cr.js`. Spuštění na vlastním počítači (Node 22):
+`scripts/` a `shared/` jsou kopie skriptů projektu Plusito (stav k 25. 12. 2026, bez části pro nasazení Plusita), aby data vznikala stejně a se stejnými otisky. **Licence:** data jsou pod [CC BY 4.0](LICENSE), skripty (`scripts/`, `shared/`, workflow) pod licencí [MIT](LICENSE-KOD), stejně jako Plusito Open. Formát souborů je popsán v `shared/adresy-cr.js`. Spuštění na vlastním počítači (Node 22):
 
 ```bash
 node scripts/ruian-build.mjs --download --out . --check
